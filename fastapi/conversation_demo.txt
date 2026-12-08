@@ -1,24 +1,63 @@
 DEMONSTRAÇÃO - AGENTE DE ATENDIMENTO AO CLIENTE
-Integração: OpenAPI Agents SDK -> function_tool -> POST /classify
+Integração: OpenAI Agents SDK (modelo via Groq) -> function_tools -> POST /classify e GET /predictions/{id}
+Memória: SQLiteSession (session_id=cliente-demo, arquivo=agent_sessions.db)
+
+PARTE 1 - primeira execução do programa
 Turno 1 — Cliente: Hi! I was charged two times for my last purchase. Could you help me?
 Ferramenta chamada: classify_customer_intent
-Turno 1 — Agente: Sinto muito pela cobrança duplicada. A classificação preliminar indica **solicitação de reembolso**, mas ela é experimental e precisa ser validada por um atendente.
+Retorno da ferramenta:
+{
+  "intent": "Refund request",
+  "probability": 0.5392,
+  "probabilities": {
+    "Billing inquiry": 0.0995,
+    "Cancellation request": 0.1281,
+    "Product inquiry": 0.0508,
+    "Refund request": 0.5392,
+    "Technical issue": 0.1823
+  }
+}
+Turno 1 — Agente: Obrigado por entrar em contato!  
 
-Envie a data, o valor da compra e os comprovantes das duas cobranças, ocultando dados sensíveis.
+Identificamos que sua mensagem foi classificada como **“Refund request”** (solicitação de reembolso). Essa classificação é apenas uma sugestão automática e pode não refletir exatamente a natureza do seu caso; nossa equipe de atendimento revisará as informações para confirmar a situação.
 
-Turno 2 — Cliente: What does the classification category means? Does it means that my problem is solved?
-Turno 2 — Agente: “Solicitação de reembolso” é apenas uma previsão sobre o tipo de atendimento relacionado ao seu relato. Ela **não significa que o problema foi resolvido**, nem confirma que um reembolso foi aprovado ou processado.
+**Próximos passos sugeridos:**
+1. **Tenha em mãos** os detalhes da compra (data, número do pedido, valor e método de pagamento).  
+2. **Verifique** seu extrato bancário ou de cartão para confirmar os dois lançamentos.  
+3. **Envie** esses dados ao nosso canal de suporte (e‑mail, chat ou telefone) para que possamos abrir um ticket e analisar a cobrança duplicada.
 
-Como o classificador é experimental e pouco confiável, um atendente deve validar a situação e verificar a cobrança duplicada.
+Estamos aqui para ajudá‑lo a resolver essa situação o mais rápido possível. Se precisar de mais alguma orientação ou quiser fornecer mais detalhes, por favor, avise!
 
-Turno 3 — Cliente: What information should I send to the attendant so they can verify my situation?
-Turno 3 — Agente: Envie ao atendente:
+Turno 2 — Cliente: Você pode consultar a predição f7d63527-d242-408c-acea-04b60e7edfa1? Quero saber o que ficou registrado nela.
+Ferramenta chamada: buscar_predicao
+Retorno da ferramenta:
+{
+  "prediction_id": "f7d63527-d242-408c-acea-04b60e7edfa1",
+  "text": "I want to cancel my order and get my money back.",
+  "intention": "Account access"
+}
+Turno 2 — Agente: Aqui estão os detalhes da predição que você solicitou:
 
-- Data e horário da compra;
-- Valor cobrado e moeda;
-- Nome do estabelecimento;
-- Identificadores ou recibos das duas transações, ocultando dados sensíveis;
-- Forma de pagamento e os últimos quatro dígitos do cartão, se aplicável;
-- Uma captura do extrato mostrando as cobranças duplicadas, ocultando número completo do cartão, códigos e outras informações pessoais.
+- **ID da predição:** f7d63527-d242-408c-acea-04b60e7edfa1  
+- **Texto registrado:** “I want to cancel my order and get my money back.”  
+- **Intenção registrada:** “Account access”
 
-Nunca envie senha, código de segurança ou número completo do cartão.
+Essas informações foram retornadas exatamente como foram armazenadas na predição. Caso precise atualizar o texto ou a intenção, ou queira abrir um novo ticket com base nesses dados, estou à disposição para ajudar!
+
+
+PARTE 2 - segunda execução do programa (novo processo, mesma sessão)
+Itens recuperados do agent_sessions.db antes do primeiro turno: 10
+Turno 1 — Cliente: Voltei. Qual foi a classificação do problema que eu relatei antes?
+Turno 1 — Agente: Na sua primeira mensagem – em que você relatou ter sido cobrado duas vezes por uma compra – a classificação automática foi **“Refund request”** (solicitação de reembolso).  
+
+Lembre‑se de que essa classificação foi gerada por um modelo automático e serve apenas como uma indicação preliminar; a equipe de atendimento ainda precisará revisar os detalhes para confirmar a natureza exata do seu caso.  
+
+Se precisar fornecer mais informações (como número do pedido, data da compra ou comprovantes dos dois lançamentos), estamos prontos para ajudar a abrir um ticket e avançar na resolução.
+
+Turno 2 — Cliente: E qual era o id da predição que você consultou para mim e a intenção registrada nela?
+Turno 2 — Agente: A predição que consultei para você tem o seguinte ID:
+
+- **ID da predição:** **f7d63527-d242-408c-acea-04b60e7edfa1**  
+
+A intenção que estava registrada nessa predição é **“Account access”**.
+

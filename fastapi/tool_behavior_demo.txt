@@ -1,0 +1,86 @@
+DEMONSTRAÇÃO - tool_use_behavior E tool_choice
+Cada execução começa sem histórico, para que uma não influencie a outra.
+
+===== A1 | padrão (run_llm_again) =====
+Agente: Customer Support Assistant
+tool_use_behavior: run_llm_again
+tool_choice: None
+Cliente: My internet keeps disconnecting every hour since yesterday. Can you classify my ticket?
+Ferramentas chamadas: classify_customer_intent
+Retorno da ferramenta: {"intent": "Billing inquiry", "probability": 0.3901, "probabilities": {"Billing inquiry": 0.3901, "Cancellation request": 0.1351, "Product inquiry": 0.1165, "Refund request": 0.0152, "Technical issue": 0.3431}}
+Respostas do modelo nesta execução: 2
+final_output veio direto da ferramenta: não
+final_output:
+Classifiquei o seu ticket com base no texto fornecido. A predição retornou a intenção **"Billing inquiry"**.
+
+> **Observação importante:** o modelo de classificação usado tem precisão limitada (cerca de 20 % de acurácia) e os valores de probabilidade não garantem que a intenção esteja correta. Essa classificação deve ser revisada por um atendente humano para confirmar o tipo real do seu problema.
+
+Se precisar de mais alguma ajuda ou quiser fornecer detalhes adicionais (como número da conta, horário das interrupções, etc.), estou à disposição!
+
+===== A2 | stop_on_first_tool =====
+Agente: Customer Support Assistant (stop_on_first_tool)
+tool_use_behavior: stop_on_first_tool
+tool_choice: None
+Cliente: My internet keeps disconnecting every hour since yesterday. Can you classify my ticket?
+Ferramentas chamadas: classify_customer_intent
+Retorno da ferramenta: {"intent": "Billing inquiry", "probability": 0.3901, "probabilities": {"Billing inquiry": 0.3901, "Cancellation request": 0.1351, "Product inquiry": 0.1165, "Refund request": 0.0152, "Technical issue": 0.3431}}
+Respostas do modelo nesta execução: 1
+final_output veio direto da ferramenta: sim
+final_output:
+{"intent": "Billing inquiry", "probability": 0.3901, "probabilities": {"Billing inquiry": 0.3901, "Cancellation request": 0.1351, "Product inquiry": 0.1165, "Refund request": 0.0152, "Technical issue": 0.3431}}
+
+===== B1 | sem tool_choice =====
+Agente: Customer Support Assistant
+tool_use_behavior: run_llm_again
+tool_choice: None
+Cliente: My order arrived damaged and I want a refund. Para referência, minha predição anterior tem o id f7d63527-d242-408c-acea-04b60e7edfa1.
+Ferramentas chamadas: classify_customer_intent, buscar_predicao
+Retorno da ferramenta: {"intent": "Refund request", "probability": 0.694, "probabilities": {"Billing inquiry": 0.2308, "Cancellation request": 0.0344, "Product inquiry": 0.0174, "Refund request": 0.694, "Technical issue": 0.0233}}
+Retorno da ferramenta: {"prediction_id": "f7d63527-d242-408c-acea-04b60e7edfa1", "text": "I want to cancel my order and get my money back.", "intention": "Account access"}
+Respostas do modelo nesta execução: 3
+final_output veio direto da ferramenta: não
+final_output:
+Olá! 
+
+**Sobre a sua solicitação atual**  
+- Texto do ticket: *“My order arrived damaged and I want a refund.”*  
+- Intenção prevista pela ferramenta: **Refund request** (probabilidade indicada pela ferramenta, mas lembre‑se de que esse modelo tem baixa precisão e a classificação deve ser revisada por um atendente).
+
+**Sobre a predição que você mencionou (ID f7d63527-d242-408c-acea-04b60e7edfa1)**  
+- Texto registrado: *“I want to cancel my order and get my money back.”*  
+- Intenção registrada: **Account access**  
+
+A intenção registrada nessa predição parece não refletir o conteúdo da mensagem (a mensagem fala sobre cancelamento e reembolso, não sobre acesso à conta). Essa diferença indica que a classificação automática pode estar incorreta e precisará de revisão humana.
+
+**Próximos passos sugeridos**  
+1. **Entre em contato com o suporte** informando que seu pedido chegou danificado e que deseja o reembolso.  
+2. Forneça, se possível, detalhes como número do pedido, fotos do dano e o endereço de entrega. Essas informações ajudam a acelerar o processo.  
+3. Caso já tenha aberto um ticket, mencione o número ou o ID da predição anterior (f7d63527-d242-408c-acea-04b60e7edfa1) para que o atendente possa verificar o histórico.
+
+Estou à disposição para ajudar com mais informações ou esclarecer dúvidas!
+
+===== B2 | tool_choice=buscar_predicao =====
+Agente: Customer Support Assistant (tool_choice)
+tool_use_behavior: run_llm_again
+tool_choice: buscar_predicao
+Cliente: My order arrived damaged and I want a refund. Para referência, minha predição anterior tem o id f7d63527-d242-408c-acea-04b60e7edfa1.
+Ferramentas chamadas: buscar_predicao
+Retorno da ferramenta: {"prediction_id": "f7d63527-d242-408c-acea-04b60e7edfa1", "text": "I want to cancel my order and get my money back.", "intention": "Account access"}
+Respostas do modelo nesta execução: 2
+final_output veio direto da ferramenta: não
+final_output:
+Obrigado por compartilhar o ID da sua predição. Aqui está o que foi registrado:
+
+- **Texto da predição:** “I want to cancel my order and get my money back.”
+- **Intenção prevista:** *Account access* (essa é apenas uma previsão do modelo e pode não refletir corretamente a sua necessidade real).
+
+Entendo que seu pedido chegou danificado e que você deseja um reembolso. Para que possamos avançar com a sua solicitação, precisarei confirmar alguns dados:
+
+1. **Número do pedido** (ou o código de referência do pedido).
+2. **Descrição breve do dano** (por exemplo, produto quebrado, embalagem rasgada, etc.).
+3. **Data de recebimento** do pedido.
+4. **Fotos do item danificado** (se possível, para comprovar o estado ao chegar).
+
+Com essas informações, nosso time de suporte poderá analisar o caso e iniciar o processo de reembolso ou troca, conforme a política da empresa. Caso prefira, posso abrir um chamado para que um atendente entre em contato diretamente com você.
+
+Fico à disposição para ajudar no que for necessário!

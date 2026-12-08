@@ -1,0 +1,72 @@
+DEMONSTRAÇÃO - tool_use_behavior E tool_choice
+Cada execução começa sem histórico, para que uma não influencie a outra.
+
+===== A1 | padrão (run_llm_again) =====
+Agente: Customer Support Assistant
+tool_use_behavior: run_llm_again
+tool_choice: None
+Cliente: My internet keeps disconnecting every hour since yesterday. Can you classify my ticket?
+Ferramentas chamadas: classify_customer_intent
+Retorno da ferramenta: {"intent": "Billing inquiry", "probability": 0.3901, "probabilities": {"Billing inquiry": 0.3901, "Cancellation request": 0.1351, "Product inquiry": 0.1165, "Refund request": 0.0152, "Technical issue": 0.3431}}
+Respostas do modelo nesta execução: 2
+final_output veio direto da ferramenta: não
+final_output:
+Classifiquei o seu ticket com base no texto informado. O modelo previu a seguinte **intenção**:
+
+**Intenção prevista:** Billing inquiry  
+
+> ⚠ *Importante:* a ferramenta de classificação tem precisão limitada (cerca de 20 % de acurácia). Portanto, essa previsão pode estar incorreta e deve ser revisada por um atendente humano.
+
+Se precisar de mais alguma ajuda ou quiser confirmar ou alterar a classificação, estou à disposição!
+
+===== A2 | stop_on_first_tool =====
+Agente: Customer Support Assistant (stop_on_first_tool)
+tool_use_behavior: stop_on_first_tool
+tool_choice: None
+Cliente: My internet keeps disconnecting every hour since yesterday. Can you classify my ticket?
+Ferramentas chamadas: classify_customer_intent
+Retorno da ferramenta: {"intent": "Billing inquiry", "probability": 0.3901, "probabilities": {"Billing inquiry": 0.3901, "Cancellation request": 0.1351, "Product inquiry": 0.1165, "Refund request": 0.0152, "Technical issue": 0.3431}}
+Respostas do modelo nesta execução: 1
+final_output veio direto da ferramenta: sim
+final_output:
+{"intent": "Billing inquiry", "probability": 0.3901, "probabilities": {"Billing inquiry": 0.3901, "Cancellation request": 0.1351, "Product inquiry": 0.1165, "Refund request": 0.0152, "Technical issue": 0.3431}}
+
+===== B1 | sem tool_choice =====
+Agente: Customer Support Assistant
+tool_use_behavior: run_llm_again
+tool_choice: None
+Cliente: My order arrived damaged and I want a refund. Para referência, minha predição anterior tem o id f7d63527-d242-408c-acea-04b60e7edfa1.
+Ferramentas chamadas: buscar_predicao, classify_customer_intent
+Retorno da ferramenta: {"prediction_id": "f7d63527-d242-408c-acea-04b60e7edfa1", "text": "I want to cancel my order and get my money back.", "intention": "Account access"}
+Retorno da ferramenta: {"intent": "Refund request", "probability": 0.694, "probabilities": {"Billing inquiry": 0.2308, "Cancellation request": 0.0344, "Product inquiry": 0.0174, "Refund request": 0.694, "Technical issue": 0.0233}}
+Respostas do modelo nesta execução: 3
+final_output veio direto da ferramenta: não
+final_output:
+Olá! Sinto muito que seu pedido tenha chegado danificado. Vamos entender melhor o que aconteceu.
+
+**Sobre a predição anterior (ID f7d63527-d242-408c-acea-04b60e7edfa1):**  
+- Texto registrado: *“I want to cancel my order and get my money back.”*  
+- Intenção registrada: **Account access**  
+
+Essa classificação não parece estar alinhada com o conteúdo da mensagem, portanto pode precisar de revisão humana.
+
+**Sobre sua solicitação atual (pedido danificado e pedido de reembolso):**  
+- Texto analisado: *“My order arrived damaged and I want a refund.”*  
+- Intenção prevista: **Refund request**  
+
+A ferramenta de classificação indica que a intenção provável é “Refund request”. Como o modelo tem precisão limitada, essa previsão deve ser verificada por um atendente antes de qualquer ação.
+
+Enquanto isso, recomendo que você tenha em mãos as seguintes informações ao entrar em contato com nosso suporte, para que possamos agilizar o processo:
+- Número do pedido;
+- Fotos do produto danificado (se possível);
+- Data de recebimento;
+- Dados de contato (e‑mail ou telefone).
+
+Estou à disposição para ajudar no que precisar! Se quiser que eu registre sua solicitação ou forneça orientações adicionais, é só me avisar.
+
+===== B2 | tool_choice=buscar_predicao =====
+Agente: Customer Support Assistant (tool_choice)
+tool_use_behavior: run_llm_again
+tool_choice: buscar_predicao
+Cliente: My order arrived damaged and I want a refund. Para referência, minha predição anterior tem o id f7d63527-d242-408c-acea-04b60e7edfa1.
+Erro na execução: BadRequestError: Error code: 400 - Tool call validation failed: tool call validation failed: attempted to call tool 'classify_customer_intent' which does not match request.tool_choice: 'buscar_predicao'

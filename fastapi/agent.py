@@ -2,16 +2,41 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from typing import Any
 
 import httpx
-from agents import Agent, function_tool
+import requests
+from agents import (
+    Agent,
+    ModelSettings,
+    OpenAIChatCompletionsModel,
+    function_tool,
+    set_tracing_disabled,
+)
+from openai import AsyncOpenAI
+from pydantic import BaseModel, ConfigDict, Field
 
 CLASSIFY_API_URL = os.getenv("CLASSIFY_API_URL", "http://127.0.0.1:8000/classify")
 
 # /classify is protected by the project's JWT / Role based dependecy.
 # Set this to a valid JWT token.
 CLASSIFY_API_TOKEN = os.getenv("CLASSIFY_API_TOKEN", "").strip()
+
+PREDICTIONS_API_URL = os.getenv(
+    "PREDICTIONS_API_URL", "http://127.0.0.1:8000/predictions"
+).rstrip("/")
+
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+
+groq_client = AsyncOpenAI(
+    base_url="https://api.groq.com/openai/v1",
+    api_key=os.getenv("GROQ_API_KEY"),
+)
+
+set_tracing_disabled(True)
+
+groq_model = OpenAIChatCompletionsModel(model=GROQ_MODEL, openai_client=groq_client)
 
 
 @function_tool
@@ -98,8 +123,78 @@ async def classify_customer_intent(ticket_text: str) -> str:
     return json.dumps(result, ensure_ascii=False)
 
 
+class BuscarPredicaoInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prediction_id: uuid.UUID = Field(
+        description="Id (UUID) da predição já realizada que o cliente quer consultar."
+    )
+
+
+@function_tool
+def buscar_predicao(dados: BuscarPredicaoInput) -> str:
+    """Busca uma predição já realizada chamando a rota GET /predictions/{id} da API.
+
+    Args:
+        dados: Id (UUID) da predição que o cliente quer consultar.
+
+    Returns:
+        O JSON da predição (id, texto e intenção) ou um JSON de erro.
+    """
+
+    if not CLASSIFY_API_TOKEN:
+        return json.dumps(
+            {"error": "CLASSIFY_API_TOKEN não foi encontrado. Configure um JWT válido."},
+            ensure_ascii=False,
+        )
+
+    url = f"{PREDICTIONS_API_URL}/{dados.prediction_id}"
+    headers = {"Authorization": f"Bearer {CLASSIFY_API_TOKEN}"}
+
+    try:
+        response = requests.get(url, headers=headers, timeout=20)
+    except requests.RequestException:
+        return json.dumps(
+            {
+                "error": "Não foi possível conectar à API de predições.",
+                "endpoint": PREDICTIONS_API_URL,
+            },
+            ensure_ascii=False,
+        )
+
+    if response.status_code != 200:
+        status_messages = {
+            401: "JWT ausente, inválido ou expirado. Verifique CLASSIFY_API_TOKEN.",
+            403: "Essa predição pertence a outro usuário ou o perfil não tem acesso.",
+            404: "Nenhuma predição foi encontrada com esse id.",
+            422: "O id informado não é um UUID válido.",
+            429: "O limite de requisições da API foi excedido.",
+        }
+        return json.dumps(
+            {
+                "error": status_messages.get(
+                    response.status_code,
+                    "A API de predições retornou um erro HTTP.",
+                ),
+                "status_code": response.status_code,
+            },
+            ensure_ascii=False,
+        )
+
+    try:
+        result: Any = response.json()
+    except ValueError:
+        return json.dumps(
+            {"error": "A API retornou uma resposta que não é JSON válido."},
+            ensure_ascii=False,
+        )
+
+    return json.dumps(result, ensure_ascii=False)
+
+
 support_agent = Agent(
     name="Customer Support Assistant",
+    model=groq_model,
     instructions="""
     Você é um assistente virtual de atendimento ao cliente. Responda sempre em português brasileiro, com educação, empatia e clareza.\n
     Quando o usuário apresentar um novo problema de atendimento ou pedir a classificação de um ticket, você DEVE chamar a ferramenta classify_customer_intent com o texto fornecido. 
@@ -108,8 +203,24 @@ support_agent = Agent(
     A ferramenta consulta um classificador experimental. A API informa que o desempenho atual é próximo ao acaso (acurácia em torno de 20% e ROC AUC em torno de 0,5). Portanto, trate a intenção retornada apenas como uma previsão não confiável, que precisa de validação humana. Nunca apresente os campos probability ou probabilities como confiança real, certeza ou evidência de que a intenção está correta.
     Não apresente esses números espontaneamente. Se o usuário perguntar sobre eles, explique essa limitação claramente.\n\n
     Se a ferramenta retornar um erro, informe que não foi possível realizar a classificação; não invente uma categoria nem diga que a solicitação foi classificada. Explique o resultado em linguagem simples e não afirme que o problema do cliente foi resolvido.\n\n
+    Quando o usuário pedir para consultar uma predição já realizada e informar o id dela, chame a ferramenta buscar_predicao com esse id. Se o usuário não informar o id, peça o id antes de chamar a ferramenta. Apresente o texto e a intenção registrados na predição sem afirmar que o problema foi resolvido. Se a ferramenta retornar um erro, explique o motivo em linguagem simples e não invente dados da predição.\n\n
     Não invente políticas, prazos, reembolsos ou garantias da empresa. Quando apropriado, sugira informações gerais que o cliente pode fornecer ao atendente.
     Nunca solicite senhas, códigos de segurança ou o número completo de um cartão.
     """,
-    tools=[classify_customer_intent],
+    tools=[classify_customer_intent, buscar_predicao],
+)
+
+
+support_agent_stop_on_first_tool = support_agent.clone(
+    name="Customer Support Assistant (stop_on_first_tool)",
+    tool_use_behavior="stop_on_first_tool",
+)
+
+support_agent_tool_choice = support_agent.clone(
+    name="Customer Support Assistant (tool_choice)",
+    instructions=support_agent.instructions
+    + """
+    Nesta configuração, a primeira ação obrigatória é chamar somente a ferramenta buscar_predicao, usando o id de predição citado pelo cliente. Não chame nenhuma outra ferramenta nessa primeira ação.
+    """,
+    model_settings=ModelSettings(tool_choice="buscar_predicao", parallel_tool_calls=False),
 )
