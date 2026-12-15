@@ -27,12 +27,8 @@ auth_router = APIRouter(prefix="/auth", tags=["auth"])
     ),
     responses={
         401: {
-            "description": "Senha incorreta.",
-            "content": {"application/json": {"example": {"detail": "Invalid credentials."}}},
-        },
-        404: {
-            "description": "Usuário não encontrado.",
-            "content": {"application/json": {"example": {"detail": "User could not be found."}}},
+            "description": "Usuário ou senha inválidos.",
+            "content": {"application/json": {"example": {"detail": "Invalid username or password."}}},
         },
         429: {
             "description": "Limite de 10 requisições por minuto excedido.",

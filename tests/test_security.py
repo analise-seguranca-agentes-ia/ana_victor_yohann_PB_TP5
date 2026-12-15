@@ -80,6 +80,26 @@ def test_reject_extra_fields_in_request_body(
 
 
 @pytest.mark.usefixtures("reset_rate_limit")
+def test_login_does_not_enumerate_users(client: TestClient):
+    # Correção da enumeração de usuário (TP5 ex. 6): o login responde o mesmo
+    # 401 e a mesma mensagem genérica tanto para usuário inexistente quanto
+    # para senha errada, sem revelar quais usernames existem.
+    unknown_user = client.post(
+        "/auth/token",
+        data={"username": "usuario-inexistente", "password": "qualquer"},
+    )
+    wrong_password = client.post(
+        "/auth/token",
+        data={"username": "janedoe", "password": "senha-errada"},
+    )
+
+    assert unknown_user.status_code == 401
+    assert wrong_password.status_code == 401
+    assert unknown_user.json()["detail"] == "Invalid username or password."
+    assert wrong_password.json()["detail"] == unknown_user.json()["detail"]
+
+
+@pytest.mark.usefixtures("reset_rate_limit")
 def test_rate_limit_on_auth_token(client: TestClient):
     credentials = {"username": "janedoe", "password": "senha-errada"}
 

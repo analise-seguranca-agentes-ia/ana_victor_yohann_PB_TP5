@@ -22,6 +22,16 @@ ADMIN_PASSWORD = "dumbpassword"
 
 password_hash = PasswordHash.recommended()
 
+# Correção de enumeração de usuário (achado do pentest adversário, TP5 ex. 6):
+# o login responde sempre com o mesmo 401 e a mesma mensagem, não importa se o
+# usuário não existe ou se a senha está errada.
+INVALID_CREDENTIALS_MESSAGE = "Invalid username or password."
+
+# Hash dummy verificado quando o usuário não existe, para que o tempo de resposta
+# seja equivalente ao de uma senha errada (o Argon2 roda nos dois casos) e não
+# vaze, por timing, quais usernames existem.
+_DUMMY_PASSWORD_HASH = password_hash.hash("dummy-timing-password")
+
 credentials_exception = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
     detail="Could not validate user credentials.",
@@ -50,13 +60,20 @@ def authenticate_user(login: PostUserLoginRequest, session: Session) -> User:
     found_user = get_user(login.username, session)
 
     if not found_user:
+        # Usuário inexistente: ainda assim verificamos um hash dummy para que o
+        # custo de tempo seja igual ao de uma senha errada e, em seguida, caímos
+        # no mesmo 401 genérico. Assim não vazamos (por status, mensagem ou
+        # timing) se o username existe ou não.
+        verify_password(login.password, _DUMMY_PASSWORD_HASH)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User could not be found."
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=INVALID_CREDENTIALS_MESSAGE,
         )
 
     if not verify_password(login.password, found_user.hashed_password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials."
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=INVALID_CREDENTIALS_MESSAGE,
         )
 
     return found_user

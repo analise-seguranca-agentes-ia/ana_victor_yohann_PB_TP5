@@ -125,7 +125,7 @@ Fora do escopo de confidencialidade: a resposta de `/health` e a documentação 
 |---|---|---|
 | SECRET_KEY (TB4) | Chave fixa no código e versionada no repositório, o que permite forjar tokens válidos | Integridade, Confidencialidade |
 | TB1 | Em ambiente local o tráfego é HTTP, sem TLS: senha e token circulam em claro. O HSTS só tem efeito sobre HTTPS | Confidencialidade |
-| POST /auth/token | Respostas diferentes para usuário inexistente (`404`) e senha errada (`401`) permitem descobrir quais usernames existem | Confidencialidade |
+| POST /auth/token | ~~Respostas diferentes para usuário inexistente (`404`) e senha errada (`401`) permitem descobrir quais usernames existem~~ **Corrigido (TP5 ex. 6):** os dois casos respondem o mesmo `401` genérico, com hash dummy para igualar o tempo | Confidencialidade |
 | POST /auth/register | Rota pública, sem limite de requisições: permite criar contas em massa | Disponibilidade, Integridade |
 | Token JWT | Sem revogação: um token vazado continua válido até expirar (30 min) | Confidencialidade, Integridade |
 | Campo `text` | Sem limite de tamanho, permitindo payloads muito grandes | Disponibilidade |
